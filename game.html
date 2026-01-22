@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CS Style Shooter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    background: #111;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    display: block;
+}
+
+.hud {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: #0f0;
+    font-size: 14px;
+}
+
+.start, .gameover {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+}
+
+button {
+    padding: 12px 30px;
+    font-size: 18px;
+    background: #0f0;
+    border: none;
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="hud">
+    <div id="health">Health: 100</div>
+    <div id="ammo">Ammo: 30</div>
+</div>
+
+<div class="start" id="start">
+    <h1>Counter-Style Shooter</h1>
+    <p>WASD to move • Mouse to aim • Click to shoot</p>
+    <button onclick="startGame()">Start</button>
+</div>
+
+<div class="gameover" id="gameover" style="display:none">
+    <h1>Game Over</h1>
+    <button onclick="location.reload()">Restart</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let W, H;
+function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+// GAME STATE
+let running = false;
+
+// PLAYER
+const player = {
+    x: 0,
+    y: 0,
+    angle: 0,
+    speed: 3,
+    health: 100,
+    ammo: 30
+};
+
+// INPUT
+const keys = {};
+let mouseX = 0, mouseY = 0;
+
+// ARRAYS
+const bullets = [];
+const enemies = [];
+
+// CONTROLS
+document.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+document.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+canvas.addEventListener("mousemove", e => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+});
+
+canvas.addEventListener("click", shoot);
+
+// START GAME
+function startGame() {
+    document.getElementById("start").style.display = "none";
+    running = true;
+    player.x = W / 2;
+    player.y = H / 2;
+    spawnEnemies();
+    loop();
+}
+
+// GAME LOOP
+function loop() {
+    if (!running) return;
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+// UPDATE
+function update() {
+    // MOVEMENT
+    if (keys["w"]) player.y -= player.speed;
+    if (keys["s"]) player.y += player.speed;
+    if (keys["a"]) player.x -= player.speed;
+    if (keys["d"]) player.x += player.speed;
+
+    player.angle = Math.atan2(mouseY - player.y, mouseX - player.x);
+
+    // BULLETS
+    bullets.forEach((b, i) => {
+        b.x += Math.cos(b.angle) * 8;
+        b.y += Math.sin(b.angle) * 8;
+
+        if (b.x < 0 || b.x > W || b.y < 0 || b.y > H)
+            bullets.splice(i, 1);
+    });
+
+    // ENEMIES
+    enemies.forEach((e, i) => {
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        const dist = Math.hypot(dx, dy);
+
+        e.x += dx / dist;
+        e.y += dy / dist;
+
+        // COLLISION PLAYER
+        if (dist < 20) {
+            player.health -= 0.5;
+            if (player.health <= 0) endGame();
+        }
+
+        // BULLET HIT
+        bullets.forEach((b, bi) => {
+            if (Math.hypot(b.x - e.x, b.y - e.y) < 10) {
+                enemies.splice(i, 1);
+                bullets.splice(bi, 1);
+            }
+        });
+    });
+
+    document.getElementById("health").textContent = "Health: " + Math.floor(player.health);
+    document.getElementById("ammo").textContent = "Ammo: " + player.ammo;
+}
+
+// DRAW
+function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // MAP
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0, 0, W, H);
+
+    // PLAYER
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+    ctx.fillStyle = "#00ff00";
+    ctx.fillRect(-10, -10, 20, 20);
+    ctx.fillRect(10, -3, 15, 6); // gun
+    ctx.restore();
+
+    // BULLETS
+    ctx.fillStyle = "#ff0";
+    bullets.forEach(b => ctx.fillRect(b.x, b.y, 4, 4));
+
+    // ENEMIES
+    ctx.fillStyle = "#ff0000";
+    enemies.forEach(e => ctx.fillRect(e.x - 10, e.y - 10, 20, 20));
+}
+
+// SHOOT
+function shoot() {
+    if (!running || player.ammo <= 0) return;
+
+    bullets.push({
+        x: player.x,
+        y: player.y,
+        angle: player.angle
+    });
+    player.ammo--;
+}
+
+// ENEMIES SPAWN
+function spawnEnemies() {
+    for (let i = 0; i < 6; i++) {
+        enemies.push({
+            x: Math.random() * W,
+            y: Math.random() * H
+        });
+    }
+}
+
+// GAME OVER
+function endGame() {
+    running = false;
+    document.getElementById("gameover").style.display = "flex";
+}
+</script>
+
+</body>
+</html>
