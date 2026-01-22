@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Temple Run Style Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    background: #000;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    display: block;
+}
+
+.hud {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: #fff;
+    font-size: 16px;
+    z-index: 10;
+}
+
+.screen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle, #222, #000);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    color: white;
+    z-index: 20;
+}
+
+button {
+    margin-top: 15px;
+    padding: 12px 30px;
+    font-size: 18px;
+    background: #ff9800;
+    border: none;
+    border-radius: 25px;
+    color: #000;
+}
+</style>
+</head>
+<body>
+
+<div class="hud">
+    <div id="score">Score: 0</div>
+</div>
+
+<div class="screen" id="start">
+    <h1>Temple Run (HTML)</h1>
+    <p>Swipe or use Arrow Keys</p>
+    <button onclick="startGame()">Start</button>
+</div>
+
+<div class="screen" id="gameover" style="display:none">
+    <h1>Game Over</h1>
+    <p id="finalScore"></p>
+    <button onclick="location.reload()">Restart</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let W, H;
+function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+// GAME STATE
+let running = false;
+let speed = 6;
+let score = 0;
+
+// PLAYER
+const lanes = [W * 0.3, W * 0.5, W * 0.7];
+const player = {
+    lane: 1,
+    y: H * 0.75,
+    size: 30,
+    jump: 0,
+    jumping: false
+};
+
+// OBSTACLES
+const obstacles = [];
+
+// INPUT
+let swipeStartX = null;
+document.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") player.lane = Math.max(0, player.lane - 1);
+    if (e.key === "ArrowRight") player.lane = Math.min(2, player.lane + 1);
+    if (e.key === "ArrowUp" && !player.jumping) jump();
+});
+
+canvas.addEventListener("touchstart", e => swipeStartX = e.touches[0].clientX);
+canvas.addEventListener("touchend", e => {
+    let dx = e.changedTouches[0].clientX - swipeStartX;
+    if (dx > 40) player.lane = Math.min(2, player.lane + 1);
+    if (dx < -40) player.lane = Math.max(0, player.lane - 1);
+    if (Math.abs(dx) < 10 && !player.jumping) jump();
+});
+
+// START
+function startGame() {
+    document.getElementById("start").style.display = "none";
+    running = true;
+    loop();
+}
+
+// JUMP
+function jump() {
+    player.jumping = true;
+    player.jump = 18;
+}
+
+// LOOP
+function loop() {
+    if (!running) return;
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+// UPDATE
+function update() {
+    speed += 0.002;
+    score += Math.floor(speed);
+
+    // Jump physics
+    if (player.jumping) {
+        player.y -= player.jump;
+        player.jump -= 1;
+        if (player.y >= H * 0.75) {
+            player.y = H * 0.75;
+            player.jumping = false;
+        }
+    }
+
+    // Spawn obstacles
+    if (Math.random() < 0.03) {
+        obstacles.push({
+            lane: Math.floor(Math.random() * 3),
+            y: -50,
+            size: 30
+        });
+    }
+
+    obstacles.forEach((o, i) => {
+        o.y += speed;
+        if (o.y > H) obstacles.splice(i, 1);
+
+        if (
+            o.lane === player.lane &&
+            o.y + o.size > player.y &&
+            o.y < player.y + player.size &&
+            !player.jumping
+        ) {
+            gameOver();
+        }
+    });
+
+    document.getElementById("score").textContent = "Score: " + score;
+}
+
+// DRAW
+function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Background
+    ctx.fillStyle = "#1b1b1b";
+    ctx.fillRect(0, 0, W, H);
+
+    // Road
+    ctx.fillStyle = "#333";
+    ctx.fillRect(W * 0.2, 0, W * 0.6, H);
+
+    // Lanes
+    ctx.strokeStyle = "#555";
+    ctx.lineWidth = 3;
+    for (let i = 1; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(W * (0.2 + i * 0.2), 0);
+        ctx.lineTo(W * (0.2 + i * 0.2), H);
+        ctx.stroke();
+    }
+
+    // Player
+    ctx.fillStyle = "#ff9800";
+    ctx.fillRect(lanes[player.lane] - 15, player.y, player.size, player.size);
+
+    // Obstacles
+    ctx.fillStyle = "#f44336";
+    obstacles.forEach(o => {
+        ctx.fillRect(lanes[o.lane] - 15, o.y, o.size, o.size);
+    });
+}
+
+// GAME OVER
+function gameOver() {
+    running = false;
+    document.getElementById("finalScore").textContent = "Score: " + score;
+    document.getElementById("gameover").style.display = "flex";
+}
+</script>
+
+</body>
+</html>
